@@ -1,49 +1,137 @@
-# MediaVault Desktop
+<h1 align="center">MediaVault</h1>
 
-**A 100% Pure-Rust, local-first desktop downloader for public videos, audio, photos, and multi-slide albums — with zero external dependencies.**
+<p align="center">
+  <strong>A 100% Pure-Rust, local-first desktop downloader &amp; media previewer for public videos, audio, photos, and multi-slide albums — with zero external runtime dependencies.</strong>
+</p>
 
-[![CI](https://github.com/masterputra169/MediaVault/actions/workflows/ci.yml/badge.svg)](https://github.com/masterputra169/MediaVault/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/masterputra169/MediaVault?label=Download&color=6366f1)](https://github.com/masterputra169/MediaVault/releases/latest)
-[![License: MIT](https://img.shields.io/badge/License-MIT-10b981.svg)](LICENSE)
+<p align="center">
+  <a href="https://github.com/masterputra169/MediaVault/releases/download/v0.7.0/MediaVault_0.7.0_x64-setup.exe">
+    <img src="https://img.shields.io/badge/Download_for_Windows_x64-v0.7.0-6366f1?style=for-the-badge&logo=windows&logoColor=white" alt="Download MediaVault v0.7.0 for Windows x64" height="38" />
+  </a>
+</p>
 
-MediaVault Desktop (`v0.7.0`) is written **100% in Rust** — GUI, media extractors, ISO-BMFF MP4/fMP4 muxer & probe, lightweight in-app video player, seekable audio player, image decoder, ZIP archiver, and embedded SQLite database. It does **not** require `yt-dlp`, `FFmpeg`, `ffprobe`, `gallery-dl`, `Node.js`, `Python`, or `WebView2`.
+<p align="center">
+  <a href="https://github.com/masterputra169/MediaVault/actions/workflows/ci.yml"><img src="https://github.com/masterputra169/MediaVault/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/masterputra169/MediaVault/releases/latest"><img src="https://img.shields.io/github/v/release/masterputra169/MediaVault?label=Release&color=6366f1" alt="Latest Release" /></a>
+  <img src="https://img.shields.io/badge/100%25-Pure_Rust-f97316?logo=rust&logoColor=white" alt="100% Pure Rust" />
+  <img src="https://img.shields.io/badge/External_Deps-0-10b981" alt="Zero External Dependencies" />
+  <img src="https://img.shields.io/badge/Platform-Windows_10%2F11_x64-0ea5e9" alt="Windows 10/11 x64" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-10b981" alt="MIT License" /></a>
+</p>
+
+<p align="center">
+  <sub>Local &amp; Private · No Accounts · No Telemetry · No yt-dlp · No FFmpeg · No Node.js · No WebView2 · SHA-256 Verified Releases</sub>
+</p>
+
+<p align="center">
+  <a href="#download-windows-x64">Download</a> ·
+  <a href="#why-mediavault">Why MediaVault</a> ·
+  <a href="#supported-platforms">Platforms</a> ·
+  <a href="#key-features">Features</a> ·
+  <a href="#keyboard-shortcuts">Shortcuts</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#privacy--security-design">Security</a> ·
+  <a href="#build-from-source">Build</a> ·
+  <a href="#release-highlights">Changelog</a> ·
+  <a href="#faq">FAQ</a>
+</p>
+
+---
+
+## Overview
+
+**MediaVault Desktop (`v0.7.0`)** is a self-contained, single-binary desktop application written **100% in Rust** — native GPU GUI (`eframe`/`egui`), 7-platform media extractors, built-in ISO-BMFF MP4/fMP4 muxer & probe, dual-thread hardware-accelerated in-app video player, seekable audio player, image decoder, streaming ZIP album archiver, and embedded SQLite history database.
+
+Unlike wrappers that bundle Chromium/Electron/WebView2 alongside `yt-dlp`, `FFmpeg`, `ffprobe`, `gallery-dl`, and Python/Node runtimes, MediaVault runs **everything natively in compiled Rust** with zero external tools to install or keep in sync.
 
 ---
 
 ## Download (Windows x64)
 
-| Package | Direct Download (`v0.7.0`) | Description |
-|---|---|---|
-| **Windows Installer (Recommended)** | [MediaVault_0.7.0_x64-setup.exe](https://github.com/masterputra169/MediaVault/releases/download/v0.7.0/MediaVault_0.7.0_x64-setup.exe) | Per-user NSIS installer (~6.3 MiB) with selectable install directory, Start Menu & Desktop shortcuts, and clean uninstaller. |
-| **Portable Executable** | [MediaVault.exe](https://github.com/masterputra169/MediaVault/releases/download/v0.7.0/MediaVault.exe) | Single standalone `.exe` (~21 MiB, BoringSSL linked in) — run directly from any folder with zero installation. |
-| **SHA-256 Checksums** | [SHA256SUMS.txt](https://github.com/masterputra169/MediaVault/releases/download/v0.7.0/SHA256SUMS.txt) | Verify integrity of every official release artifact. |
+| Package | Direct Download (`v0.7.0`) | Size | Description |
+|---|---|---|---|
+| **Windows Installer (Recommended)** | [MediaVault_0.7.0_x64-setup.exe](https://github.com/masterputra169/MediaVault/releases/download/v0.7.0/MediaVault_0.7.0_x64-setup.exe) | ~6.29 MiB | Per-user NSIS installer with selectable install directory, Start Menu &amp; Desktop shortcuts, and clean uninstaller (no admin required). |
+| **Portable Executable** | [MediaVault.exe](https://github.com/masterputra169/MediaVault/releases/download/v0.7.0/MediaVault.exe) | ~20.70 MiB | Single standalone `.exe` (with BoringSSL statically linked) — run directly from any folder with zero installation. |
+| **SHA-256 Checksums** | [SHA256SUMS.txt](https://github.com/masterputra169/MediaVault/releases/download/v0.7.0/SHA256SUMS.txt) | 180 B | Official SHA-256 hashes for verifying every release artifact. |
 
-Browse all releases: **https://github.com/masterputra169/MediaVault/releases**
+Browse all releases &amp; release notes: **https://github.com/masterputra169/MediaVault/releases**
+
+### Verify Download Integrity (PowerShell)
+```powershell
+Get-FileHash .\MediaVault_0.7.0_x64-setup.exe -Algorithm SHA256
+# Compare the hash output against SHA256SUMS.txt from the GitHub Release page
+```
+
+### Quick Start
+1. **Install or Run**: Launch `MediaVault_0.7.0_x64-setup.exe` (or run portable `MediaVault.exe` directly).
+2. **Paste Any Supported Public Link**: Click **Paste** + **Analyze URL**, press **`Ctrl+V`** anywhere in the window, or drag-and-drop a `.url` shortcut onto MediaVault.
+3. **Download &amp; Preview**: Pick your format (`MP4`, `M4A`, `WAV`, `JPG`, `PNG`, `WEBP`, or multi-slide `ZIP`), save locally, and click **Preview** to watch videos, listen to audio, or browse photo albums directly inside the app.
+
+---
+
+## Why MediaVault?
+
+| Aspect | Traditional GUI Wrappers | **MediaVault (`v0.7.0`)** |
+|---|---|---|
+| **Runtime Dependencies** | `yt-dlp` + `FFmpeg` + `ffprobe` + `Python` / `Node.js` + `WebView2` / `Electron` | **0 external dependencies** (100% compiled Rust) |
+| **Installer Footprint** | Typically 100–250+ MB | **~6.29 MiB** NSIS installer |
+| **UI Rendering &amp; Idle GPU** | Browser DOM / Chromium process (~150–400 MB RAM) | Native GPU `eframe`/`egui` (**~0% idle GPU**, low RAM, instant startup) |
+| **MP4 Muxing &amp; Probing** | Spawns external `ffmpeg` / `ffprobe` subprocesses | Built-in pure-Rust **ISO-BMFF muxer &amp; `<1 ms` probe** (`mp4_engine.rs`) |
+| **In-App Media Preview** | Usually opens external system player only | **Built-in video, audio, photo &amp; ZIP album viewer** with seek &amp; volume |
+| **Telemetry &amp; Accounts** | Varies | **100% local &amp; private** — zero telemetry, zero cloud relay |
+
+---
+
+## Supported Platforms
+
+| Platform | Video (`MP4`) | Audio (`M4A` / `WAV`) | Photos / Albums (`JPG`/`PNG`/`WEBP`/`ZIP`) | Extraction Highlights |
+|---|---|---|---|---|
+| **YouTube** | Up to 1080p (`avc1` + `mp4a`) | Lossless `M4A`, 16-bit `WAV` | — | Native InnerTube client extraction + 4 MiB HTTP `Range` chunked streaming to avoid 1× playback throttling, losslessly muxed in pure Rust. |
+| **Facebook** | Progressive HD + Adaptive 1080p DASH (`avc1` + `mp4a`) | Lossless `M4A`, 16-bit `WAV` | Single photo &amp; multi-photo albums | Public Reels, Watch videos, and photo posts with validated `fbcdn.net` redirect handling and pure-Rust DASH muxing. |
+| **TikTok** | Public videos (`MP4`) | Lossless `M4A`, 16-bit `WAV` | Slideshow photo posts | Dedicated native TikTok engine (`rust-desktop/src/tiktok/`) supporting public video and photo posts. |
+| **X (Twitter)** | Public videos &amp; GIFs (`MP4`) | Lossless `M4A`, 16-bit `WAV` | Single &amp; multi-photo posts | Fast syndication extraction including quoted-tweet media fallback. |
+| **Instagram** | Public Reels &amp; video posts (`MP4`) | Lossless `M4A`, 16-bit `WAV` | Single &amp; multi-slide carousels | Native Polaris &amp; embed extraction for public Reels and carousels. |
+| **Threads** | Public video posts (`MP4`) | Lossless `M4A`, 16-bit `WAV` | Single &amp; carousel photos | Extracts main, quoted, and reposted thread media. |
+| **Pinterest** | Public video pins (`MP4`) | Lossless `M4A`, 16-bit `WAV` | High-resolution original image pins | Direct `pinimg.com` original-resolution image &amp; video pin extraction. |
 
 ---
 
 ## Key Features
 
-- **100% Pure Rust, Zero External Dependencies**
-  - No `yt-dlp`, no `FFmpeg`/`ffprobe`, no `gallery-dl`, no `Node.js`, and no browser WebView runtime.
-  - Sub-second URL analysis, low RAM footprint, and instant native GPU startup.
-- **Modern Animated Native UI (Full English)**
-  - Hardware-accelerated native UI (`eframe`/`egui`) with crisp Windows system typography (`Segoe UI`), custom anti-aliased vector icons (zero missing-glyph boxes), seamless Windows 11 dark/light DWM titlebar + rounded corners + smooth GPU open/minimize/maximize/restore transitions (zero white flash), animated sliding tab indicator, glowing shimmer progress bars, smooth modal transitions, and one-click Dark/Light theme switching.
-- **7 Supported Public Platforms**
-  - **YouTube** — Native InnerTube client extraction (`avc1` H.264 up to 1080p + `mp4a` AAC) with 4 MiB HTTP `Range` chunked streaming to avoid 1× playback throttling, losslessly muxed in pure Rust.
-  - **Facebook** — Public Reels, Watch videos (progressive HD + adaptive **1080p DASH** pure-Rust muxing), single photos, and multi-photo albums with validated CDN redirect handling (`fbcdn.net`).
-  - **X (Twitter)** — Public video posts, multi-photo posts, and quoted media via syndication extraction.
-  - **Instagram** — Public Reels, video posts, and multi-slide photo carousels.
-  - **Threads** — Public video, photo, and quoted/reposted thread media.
-  - **Pinterest** — Public video pins and high-resolution original image pins.
-  - **TikTok** — Public video and photo posts through a dedicated anti-WAF engine: BoringSSL TLS/HTTP-2 impersonation of a real browser (JA3/JA4 + Akamai fingerprint), randomized header fingerprinting, a native SHA-256 proof-of-work solver for the SlardarWAF challenge, and a signed Android app-API fallback with a generated device identity.
-- **Built-in Pure-Rust Media Engine**
-  - **ISO-BMFF MP4 / fMP4 Muxer & Probe (`mp4_engine.rs`)**: Parses standard `stbl` and fragmented DASH (`moof`/`trun`) streams, losslessly muxes adaptive H.264 video + AAC audio into interleaved `co64` fast-start `.mp4`, extracts lossless `.m4a`, transcodes 16-bit PCM `.wav`, and probes resolution/duration/codecs in `<1 ms`.
-  - **In-App Video, Audio & Photo Preview**: Play downloaded `.mp4` videos **directly inside the app** with synchronized audio, interactive timeline seeking + hover timestamp tooltip, volume/mute controls, expandable cinema stage (`F` / double-click) built for both **widescreen 16:9 landscape** and **9:16 portrait** videos (Windows Media Foundation + `Rodio`). Play `.m4a`/`.wav` audio natively with live seek scrubber, timecode, volume/mute, and animated equalizer (`Symphonia` + `Rodio`), and browse photos & ZIP albums with `←`/`→` navigation.
-- **Complete Download Manager & Productivity**
+- **100% Pure Rust, Zero External Runtime Tools**
+  - No `yt-dlp`, no `FFmpeg`/`ffprobe`, no `gallery-dl`, no `Node.js`, no `Python`, and no `WebView2`.
+  - Sub-second URL analysis, minimal memory footprint, and instant native startup.
+- **Modern Animated Native GPU UI (Full English)**
+  - Hardware-accelerated native UI (`eframe`/`egui`) with crisp Windows system typography (`Segoe UI` / `Segoe UI Semibold`) and 100% custom anti-aliased vector icons (zero missing-glyph boxes).
+  - Seamless Windows 11 DWM integration: synced dark/light titlebar &amp; border colors, native rounded corners (`DWMWCP_ROUND`), zero white flash (`clear_color` matched to canvas), and smooth launch / minimize / maximize / restore transitions.
+  - Animated sliding tab pill indicator, glowing shimmer progress bars, animated modal transitions, slide-in toast notifications with countdown bar, and one-click Dark/Light theme switching with **0% idle GPU repaint overhead**.
+- **Built-in Pure-Rust ISO-BMFF MP4 &amp; Audio Engine (`mp4_engine.rs`)**
+  - Parses both standard `stbl` and fragmented DASH (`moof`/`trun`/`tfhd`/`trex`) containers.
+  - Losslessly muxes adaptive H.264 (`avc1`) video + AAC (`mp4a`) audio into interleaved `co64` fast-start `.mp4` files compatible with Windows, mobile, messaging apps, and video editors.
+  - Extracts lossless `.m4a`, transcodes 16-bit PCM `.wav` via `symphonia` + `hound`, and probes resolution, codecs, and duration in `<1 ms`.
+- **Ultra-Lightweight Dual-Thread In-App Media Preview**
+  - **Video (`.mp4`)**: Real-time playback directly inside the app via decoupled Windows Media Foundation threads (separate audio-only thread → `rodio` cushion buffer for **zero audio stuttering**, video-only thread with 854px precomputed integer LUT scaler, 30fps cap, smart late-frame skip, and zero-clone GPU texture handoff). Responsive cinema stage built for both **16:9 widescreen landscape** and **9:16 portrait** videos, with interactive seek scrubber, floating hover timestamp tooltip, volume/mute controls, and expandable cinema stage (`F` / double-click).
+  - **Audio (`.m4a` / `.wav`)**: Native in-app playback (`Symphonia` + `Rodio`) with interactive seek scrubber, hover timestamp tooltip, live timecode, volume/mute controls, and animated equalizer bars.
+  - **Photos &amp; Multi-Slide ZIP Albums**: GPU-rendered viewer with keyboard slide navigation (`←`/`→`) and bounded memory/archive safety limits.
+- **Complete Download Manager &amp; Productivity**
   - Global **`Ctrl+V`** instant paste-and-analyze and drag-and-drop `.url` support.
-  - Live progress bar with transfer speed (`MB/s`), byte count, and ETA.
-  - Cancel active downloads cleanly, retry failed items, move completed files to another folder, **Clear Completed / Clear Failed** history in one click (files stay safe on disk), manual **Check for Updates** against GitHub Releases, and SQLite persistence.
+  - Concurrent download queue with live progress bar, transfer speed (`MB/s`), byte counter, and ETA.
+  - Clean job cancellation (with temporary file cleanup), one-click retry, move completed files to another folder, **Clear Completed** / **Clear Failed** history buttons (keeping files safe on disk), search/tab/platform filters, pagination, SQLite persistence, and manual **Check for Updates** in Settings.
+
+---
+
+## Keyboard Shortcuts
+
+| Shortcut | Context | Action |
+|---|---|---|
+| `Ctrl + V` | Main window (no input focused) | Paste URL from clipboard and immediately start analysis |
+| `Enter` | URL input field | Analyze pasted URL |
+| `Space` | Video / Audio Preview | Toggle Play / Pause |
+| `←` / `→` | Video / Audio Preview | Seek backward / forward by 5 seconds |
+| `←` / `→` | ZIP Album Preview | Previous / Next photo slide |
+| `F` or Double-click | Video Preview | Toggle Expanded Cinema Stage |
+| `M` | Video / Audio Preview | Toggle Mute / Unmute |
+| `Esc` | Any open modal | Close modal (and immediately stop playback / release file handle) |
 
 ---
 
@@ -52,30 +140,31 @@ Browse all releases: **https://github.com/masterputra169/MediaVault/releases**
 | Module | File | Responsibility |
 |---|---|---|
 | Native Entrypoint | [`rust-desktop/src/main.rs`](rust-desktop/src/main.rs) | Native window bootstrap, Tokio async runtime, bounded `crash.log` |
-| Modern UI & Design System | [`rust-desktop/src/ui.rs`](rust-desktop/src/ui.rs), [`rust-desktop/src/ui_kit.rs`](rust-desktop/src/ui_kit.rs) | Animated native UI, custom vector icons, Windows 11 DWM titlebar sync, GPU thumbnail/album viewer |
-| Pure-Rust MP4 & Media Players | [`rust-desktop/src/mp4_engine.rs`](rust-desktop/src/mp4_engine.rs), [`rust-desktop/src/video_player.rs`](rust-desktop/src/video_player.rs), [`rust-desktop/src/audio_player.rs`](rust-desktop/src/audio_player.rs) | ISO-BMFF muxer/demuxer/probe, lossless M4A extraction, WAV transcoding, real-time in-app MP4 video player (Windows Media Foundation + Rodio), and native audio player |
-| 7-Platform Extractors | [`rust-desktop/src/extractors.rs`](rust-desktop/src/extractors.rs) | Native HTTP/JSON/HTML extractors, bounded GPU thumbnail `PreviewCache`, streaming ZIP album bundler |
-| TikTok Anti-WAF Engine | [`rust-desktop/src/tiktok/`](rust-desktop/src/tiktok) | Browser TLS impersonation (BoringSSL), blockbuster headers, SlardarWAF proof-of-work solver, app-API device signing, aweme normalisation |
-| Download Queue & FS Ops | [`rust-desktop/src/engine.rs`](rust-desktop/src/engine.rs) | Concurrent job runner, cancelable streaming, validated CDN redirects, ranged YouTube streaming, safe Explorer integration |
-| URL & SSRF Security Policy | [`rust-desktop/src/url_policy.rs`](rust-desktop/src/url_policy.rs) | Strict platform & CDN allowlists, `PublicOnlyResolver` (anti-SSRF & DNS rebinding), IPv4/IPv6 global unicast enforcement |
-| Storage & Path Guard | [`rust-desktop/src/db.rs`](rust-desktop/src/db.rs) | Embedded SQLite (`rusqlite`), destination folder validation (anti-UNC, traversal, symlink, ADS, system directory blocks) |
+| Modern UI &amp; Design System | [`rust-desktop/src/ui.rs`](rust-desktop/src/ui.rs), [`rust-desktop/src/ui_kit.rs`](rust-desktop/src/ui_kit.rs) | Animated native GPU UI, custom vector icons, Windows 11 DWM chrome sync, modals, GPU viewer |
+| Pure-Rust MP4 &amp; Media Players | [`rust-desktop/src/mp4_engine.rs`](rust-desktop/src/mp4_engine.rs), [`rust-desktop/src/video_player.rs`](rust-desktop/src/video_player.rs), [`rust-desktop/src/audio_player.rs`](rust-desktop/src/audio_player.rs) | ISO-BMFF muxer/demuxer/probe, lossless M4A extraction, WAV transcoding, decoupled dual-thread in-app MP4 player, seekable audio player |
+| 7-Platform Extractors | [`rust-desktop/src/extractors.rs`](rust-desktop/src/extractors.rs) | Native HTTP/JSON/HTML extractors, bounded GPU thumbnail `PreviewCache`, streaming ZIP album bundler, manual GitHub release check |
+| TikTok Engine | [`rust-desktop/src/tiktok/`](rust-desktop/src/tiktok) | Dedicated modular TikTok extraction pipeline (`http.rs`, `challenge.rs`, `device.rs`, `parse.rs`, `mod.rs`) |
+| Download Queue &amp; FS Ops | [`rust-desktop/src/engine.rs`](rust-desktop/src/engine.rs) | Concurrent job runner, cancelable streaming, validated CDN redirects, ranged YouTube streaming, safe Windows Explorer integration |
+| URL &amp; SSRF Security Policy | [`rust-desktop/src/url_policy.rs`](rust-desktop/src/url_policy.rs) | Strict platform &amp; CDN allowlists, `PublicOnlyResolver` (anti-SSRF &amp; DNS rebinding), IPv4/IPv6 global unicast enforcement |
+| Storage &amp; Path Guard | [`rust-desktop/src/db.rs`](rust-desktop/src/db.rs) | Embedded SQLite (`rusqlite`), destination folder validation (anti-UNC, traversal, symlink, ADS, system directory blocks), bulk history cleanup |
 | Structured Errors | [`rust-desktop/src/errors.rs`](rust-desktop/src/errors.rs) | Clean user-facing English error codes without raw stack traces |
 | Windows Installer | [`rust-desktop/installer.nsi`](rust-desktop/installer.nsi) | Native per-user NSIS installer script |
 
 ---
 
-## Privacy & Security Design
+## Privacy &amp; Security Design
 
-- **100% Local & Private**: No telemetry, no analytics, no accounts, and no cloud relay servers.
-- **Anti-SSRF & DNS Rebinding Protection**: Every outbound HTTP request uses a custom `PublicOnlyResolver` that blocks loopback, RFC1918 private, CGNAT, link-local, documentation, and non-global IPv6 addresses at connect time, plus strict per-platform domain and CDN allowlists on every redirect hop.
-- **Strict Filesystem Safety**: Rejects UNC network paths, symlink escapes, Alternate Data Streams, reserved DOS device names (`CON`, `NUL`, etc.), and protected Windows system directories.
+- **100% Local &amp; Private**: No telemetry, no analytics, no accounts, and no third-party relay servers. All download history, settings, and media files stay strictly on your machine.
+- **Anti-SSRF &amp; DNS Rebinding Protection**: Outbound HTTP requests enforce a custom `PublicOnlyResolver` that rejects loopback, RFC1918 private, CGNAT, link-local, documentation, and non-global IPv6 addresses at connect time, paired with strict per-platform domain and CDN allowlists on every redirect hop.
+- **Strict Filesystem &amp; Archive Safety**: Rejects UNC network paths (`\\server\share`), path traversal (`..`), symlinks, NTFS Alternate Data Streams (`:`), reserved DOS device names (`CON`, `NUL`, etc.), and protected Windows system directories; enforces bounded image decode (`16384×16384`, `128 MiB`) and ZIP extraction limits.
+- **Safe External Launches**: Explorer and default-player handoffs use canonicalized local paths and direct argument arrays (never `cmd.exe` shell execution); manual update checks only inspect GitHub Releases and never auto-execute installers.
 
 ---
 
 ## Local Data Locations (Windows)
 
 - **Default Downloads Folder**: `%USERPROFILE%\Downloads\MediaVault` *(customizable globally in Settings or per download)*
-- **App Database & Logs**: `%LOCALAPPDATA%\MediaVault\app.db` and `crash.log`
+- **App Database &amp; Crash Log**: `%LOCALAPPDATA%\MediaVault\app.db` and `%LOCALAPPDATA%\MediaVault\crash.log`
 
 ---
 
@@ -83,12 +172,11 @@ Browse all releases: **https://github.com/masterputra169/MediaVault/releases**
 
 ### Prerequisites
 - **Rust** (`rustup`, stable 1.85+ with the MSVC toolchain on Windows)
-- **Visual Studio Build Tools** with the *Desktop development with C++* workload, plus **CMake**, **Ninja**, **NASM** and **LLVM (libclang)**
-  - CMake and Ninja already ship inside Visual Studio; NASM and LLVM must be installed separately.
-  - They are required because the TikTok engine links BoringSSL (through `wreq` and `btls`) for genuine browser TLS impersonation. The first build compiles BoringSSL once and takes several minutes; later builds are incremental.
-- *(Optional, for installer)* **NSIS** (`makensis`)
+- **Visual Studio Build Tools** (*Desktop development with C++* workload, which includes **CMake** and **Ninja**)
+- **NASM** and **LLVM (`libclang`)** — required to compile BoringSSL statically via `wreq` / `btls` (the first build compiles BoringSSL once; subsequent builds are fast and incremental)
+- *(Optional, for building the installer)* **NSIS** (`makensis`)
 
-### Run & Test
+### Build &amp; Test Commands
 ```powershell
 cd rust-desktop
 
@@ -96,10 +184,10 @@ cd rust-desktop
 $env:NASM_DIR      = "C:\Program Files\NASM"
 $env:LIBCLANG_PATH = "C:\Program Files\LLVM\bin"
 
-# All builds and tests go through the helper: it loads the MSVC environment,
-# unshadows the POSIX link.exe shipped by Git-for-Windows, and finds CMake/Ninja.
-.\build-env.bat test --locked          # offline unit tests, no internet needed
+# Run all offline unit tests (no internet required)
+.\build-env.bat test --locked
 
+# Build optimized standalone executable
 .\build-env.bat build --release --locked
 # Output: rust-desktop\target\release\mediavault.exe
 
@@ -108,28 +196,34 @@ makensis installer.nsi
 # Output: rust-desktop\target\release\MediaVault_0.7.0_x64-setup.exe
 ```
 
-> Plain `cargo test` and `cargo build` also work when the MSVC environment is already loaded and `PATH` exposes `cmake`, `nasm` and `LIBCLANG_PATH`.
-
-### TikTok engine layout
-- `src/tiktok/http.rs` — impersonating clients (Safari profile for the web, OkHttp profile for the app API), scoped cookie jars, random header fingerprinting.
-- `src/tiktok/challenge.rs` — SlardarWAF SHA-256 proof-of-work solver for the `_wafchallengeid` cookie.
-- `src/tiktok/device.rs` — Android device identity and app-API query builder.
-- `src/tiktok/parse.rs` — aweme normalisation for app and web payloads.
-- `src/tiktok/mod.rs` — tiered orchestration: page fetch, challenge retry, app-API fallback.
+> Plain `cargo test --locked` and `cargo build --release --locked` also work directly when the MSVC environment is loaded and `PATH` includes `cmake`, `nasm`, and `LIBCLANG_PATH`.
 
 ---
 
-## Known Limitations
+## Release Highlights
 
-- Platform extraction targets public posts and may be affected if a platform changes its page markup or applies network-level restrictions.
-- TikTok rotates its WAF rules and format keys constantly; the engine has three tiers (page fetch, challenge solve, app API) so one tier failing is not fatal, but a hard IP-level block (status 10204) cannot be bypassed without a proxy.
-- TikTok's Android endpoints now also expect a signed request (`X-Gorgon`/`X-Argus`), which this build does not generate yet: from many networks they answer `200` with an empty body, so the app tier is a bonus rather than the primary path. The web tier is what carries extraction.
-- Slideshow/photo posts are parsed, but reachable slideshow URLs vary by account; `cargo test live_extracts_public_photo_post -- --ignored` takes one via `TT_LIVE_PHOTO=<url>`.
-- TikTok media sits behind signed CDN links that expire: analyze and start the download in the same session.
-- In-app hardware-accelerated `.mp4` video playback uses Windows Media Foundation on Windows 10/11 (with an **External** button always available to open files in your system media player).
+- **`v0.7.0`** — Dedicated modular TikTok extraction engine (`rust-desktop/src/tiktok/`), BoringSSL static linking via `wreq`, updated installer and live photo tests.
+- **`v0.6.0`** — Ultra-lightweight decoupled dual-thread VideoPlayer (dedicated audio thread eliminates stuttering; 854px integer LUT scaler, 30fps cap, zero-clone GPU handoff, 0% idle GPU) + Facebook DASH `avc1` H.264 codec preference.
+- **`v0.5.0`** — Smooth GPU window open/minimize/maximize transitions + Windows 11 DWM rounded corners, Facebook 1080p DASH muxing, seekable Audio Player with volume/timecode, hover timestamp tooltip &amp; expanded cinema stage (`F`), Bulk Clear History, global `Ctrl+V` &amp; `.url` drag-drop, manual GitHub update checker.
+- **`v0.4.0`** — Real-time in-app hardware-accelerated MP4 video playback (landscape 16:9 &amp; portrait 9:16 cinema stage) with timeline seeking and keyboard shortcuts.
+- **`v0.3.0`** — Modern animated English UI redesign (`ui_kit.rs`), custom anti-aliased vector icons, Windows 11 seamless DWM dark/light chrome, validated CDN redirect handling fixing Facebook Reels/Watch downloads.
+- **`v0.2.0`** — Full rewrite to 100% Pure Rust (`eframe`/`egui`), custom ISO-BMFF MP4/fMP4 muxer &amp; probe, 7-platform native extractors, ranged YouTube streaming, zero external dependencies.
 
 ---
 
-## License
+## Known Limitations &amp; FAQ
 
-Released under the [MIT License](LICENSE). See [SECURITY.md](SECURITY.md) for vulnerability reporting and [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines.
+- **Why does Windows SmartScreen show a warning on first run?**
+  MediaVault is a free, open-source community release without a paid commercial EV code-signing certificate. Every official build is compiled reproducibly in public GitHub Actions and published with `SHA256SUMS.txt` so you can verify exact integrity.
+- **Which video codecs play directly in the built-in Preview?**
+  Windows Media Foundation natively supports **H.264 (`avc1`) + AAC (`mp4a`)** on every Windows 10/11 PC out of the box, which is why MediaVault prioritizes `avc1` + `mp4a` streams across platforms. An **External** button is also always available in Preview to launch any file in your system's default media player.
+- **Platform &amp; network behavior:**
+  Extraction targets public posts and can be affected by platform markup changes or IP-level rate limits/blocks (for example, TikTok signed CDN URLs expire quickly, so analyze and start the download in the same session).
+
+---
+
+## Contributing &amp; License
+
+- Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
+- To report a security issue privately, see [SECURITY.md](SECURITY.md).
+- Released under the [MIT License](LICENSE).
