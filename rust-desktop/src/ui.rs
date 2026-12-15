@@ -26,10 +26,10 @@ use crate::ui_kit::{
     anim_button, animated_progress_bar, animated_tab_bar, apply_modern_theme, draw_ambient_glow,
     draw_brand_mark, draw_equalizer_bars, draw_icon, draw_spinner, ease_out_cubic, font_regular,
     font_semibold, install_modern_fonts, lerp_color, platform_chip, section_card,
-    show_animated_modal, status_pill, subtle_tag, sync_window_chrome, with_alpha, BtnVariant, Icon,
-    Palette,
+    show_animated_modal, show_animated_modal_ex, status_pill, subtle_tag, sync_window_chrome,
+    with_alpha, BtnVariant, Icon, Palette,
 };
-use crate::video_player::VideoPlayer;
+use crate::video_player::{VideoPlayer, VideoPreviewQuality};
 
 const PLATFORMS: &[(&str, &str)] = &[
     ("", "All platforms"),
@@ -142,6 +142,7 @@ pub struct MediaVaultApp {
     viewer_expanded: bool,
     viewer_content: Option<ViewerContent>,
     viewer_texture: Option<TextureHandle>,
+    last_video_image: Option<Arc<ColorImage>>,
     video_frame_seq: u64,
     audio_player: AudioPlayer,
     video_player: VideoPlayer,
@@ -198,6 +199,7 @@ impl MediaVaultApp {
                 .join("MediaVault")
                 .display()
                 .to_string(),
+            video_preview_mode: "in_app_lite".into(),
         });
 
         apply_modern_theme(&cc.egui_ctx, &prefs.theme);
@@ -242,6 +244,7 @@ impl MediaVaultApp {
             viewer_expanded: false,
             viewer_content: None,
             viewer_texture: None,
+            last_video_image: None,
             video_frame_seq: 0,
             audio_player: AudioPlayer::new(),
             video_player: VideoPlayer::new(),
@@ -372,9 +375,29 @@ impl MediaVaultApp {
     }
 
     fn open_completed_preview(&mut self, ctx: &egui::Context, job: &JobRecord) {
+        // Zero-copy System Video Player mode: launch OS native player directly (<2% CPU)
+        if self.prefs.video_preview_mode == "system_player" {
+            if let Some(path_str) = job.output_path.as_deref() {
+                let ext = Path::new(path_str)
+                    .extension()
+                    .and_then(|s| s.to_str())
+                    .map(str::to_ascii_lowercase)
+                    .unwrap_or_default();
+                let is_video = job.kind == "video"
+                    || matches!(ext.as_str(), "mp4" | "mkv" | "webm" | "mov" | "m4v");
+                if is_video {
+                    if let Err(e) = open_media_in_default_player(path_str) {
+                        self.show_toast(e.to_string(), true);
+                    }
+                    return;
+                }
+            }
+        }
+
         self.audio_player.stop();
         self.video_player.stop();
         self.viewer_texture = None;
+        self.last_video_image = None;
         self.video_frame_seq = 0;
         self.viewer_expanded = false;
         self.viewer_content = None;
@@ -597,10 +620,17 @@ impl MediaVaultApp {
                         ViewerContent::Video { path, .. } => {
                             self.video_frame_seq = 0;
                             self.viewer_texture = None;
+                            self.last_video_image = None;
+                            let quality = if self.prefs.video_preview_mode == "in_app_sharp" {
+                                VideoPreviewQuality::Sharp
+                            } else {
+                                VideoPreviewQuality::Lite
+                            };
                             let ctx_repaint = ctx.clone();
-                            self.video_player.open(Path::new(path), move || {
-                                ctx_repaint.request_repaint();
-                            });
+                            self.video_player
+                                .open_with_quality(Path::new(path), quality, move || {
+                                    ctx_repaint.request_repaint();
+                                });
                         }
                         _ => {}
                     }
@@ -878,6 +908,8 @@ impl eframe::App for MediaVaultApp {
             });
 
         // === MAIN WORKSPACE ===
+        let video_playback_active =
+            self.viewer_open && matches!(self.viewer_content, Some(ViewerContent::Video { .. }));
         egui::CentralPanel::default()
             .frame(
                 Frame::new()
@@ -885,6 +917,12 @@ impl eframe::App for MediaVaultApp {
                     .inner_margin(Margin::symmetric(22, 16)),
             )
             .show(ctx, |ui| {
+                // Skip expensive background redraws (glow, cards, thumbnails, shadows)
+                // while in-app video playback is active so GPU stays idle behind the modal.
+                if video_playback_active {
+                    return;
+                }
+
                 // Subtle ambient top radial glow (Linear / Raycast aesthetic)
                 draw_ambient_glow(ui.painter(), ui.max_rect(), &palette);
 
@@ -2158,19 +2196,28 @@ impl MediaVaultApp {
         let mut audio_set_volume: Option<f32> = None;
         let mut audio_set_muted: Option<bool> = None;
 
-        // Zero-clone GPU texture handoff: ColorImage was built directly on the background thread
+        // Zero-clone + zero-allocation GPU texture handoff: recycle previous frame buffer
+        // back to the decoder thread once egui has finished uploading it.
         if self.viewer_open && is_video_viewer {
             if let Some(frame) = self.video_player.take_new_frame(self.video_frame_seq) {
                 self.video_frame_seq = frame.seq;
+                if let Some(prev_arc) = self.last_video_image.take() {
+                    if let Ok(prev_img) = Arc::try_unwrap(prev_arc) {
+                        self.video_player.recycle_pixels(prev_img.pixels);
+                    }
+                }
+                let arc = Arc::new(frame.image);
+                let img_data = egui::ImageData::Color(Arc::clone(&arc));
                 if let Some(tex) = &mut self.viewer_texture {
-                    tex.set(frame.image, TextureOptions::LINEAR);
+                    tex.set(img_data, TextureOptions::LINEAR);
                 } else {
                     self.viewer_texture = Some(ctx.load_texture(
                         "viewer_video_frame",
-                        frame.image,
+                        img_data,
                         TextureOptions::LINEAR,
                     ));
                 }
+                self.last_video_image = Some(arc);
             }
         }
 
@@ -2271,13 +2318,14 @@ impl MediaVaultApp {
         };
         let stage_h = (modal_h - 210.0).clamp(320.0, 760.0);
 
-        show_animated_modal(
+        show_animated_modal_ex(
             ctx,
             "modal_viewer",
             &title_owned,
             sub_owned.as_deref(),
             Vec2::new(modal_w, modal_h),
             palette,
+            is_video_viewer,
             &mut open,
             |ui| {
                 if self.viewer_loading {
@@ -2844,6 +2892,18 @@ impl MediaVaultApp {
                                     subtle_tag(ui, vc, palette);
                                 }
                             }
+                            if snap.hw_accel {
+                                status_pill(
+                                    ui,
+                                    "HW D3D11",
+                                    palette.good,
+                                    palette.good_soft,
+                                    None,
+                                    false,
+                                );
+                            } else if self.viewer_texture.is_some() {
+                                subtle_tag(ui, "SW", palette);
+                            }
 
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                 let exp_ic = if self.viewer_expanded {
@@ -2968,6 +3028,7 @@ impl MediaVaultApp {
             self.viewer_open = false;
             self.viewer_content = None;
             self.viewer_texture = None;
+            self.last_video_image = None;
             self.video_frame_seq = 0;
             self.audio_player.stop();
             self.video_player.stop();
@@ -2985,7 +3046,7 @@ impl MediaVaultApp {
             "modal_settings",
             "Settings & Engine",
             Some("Configure default download preferences and inspect the native Rust engine"),
-            Vec2::new(720.0, 445.0),
+            Vec2::new(720.0, 480.0),
             palette,
             &mut open,
             |ui| {
@@ -3039,13 +3100,33 @@ impl MediaVaultApp {
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                 egui::ComboBox::from_id_salt("pref_t")
                                     .selected_text(theme_label(&self.settings_draft.theme))
-                                    .width(136.0)
+                                    .width(156.0)
                                     .show_ui(ui, |ui| {
                                         for t in ["dark", "light", "system"] {
                                             ui.selectable_value(
                                                 &mut self.settings_draft.theme,
                                                 t.into(),
                                                 theme_label(t),
+                                            );
+                                        }
+                                    });
+                            });
+                        });
+                        ui.add_space(4.0);
+                        ui.horizontal(|ui| {
+                            ui.label(RichText::new("Video preview").color(palette.muted));
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                egui::ComboBox::from_id_salt("pref_vp")
+                                    .selected_text(video_preview_mode_label(
+                                        &self.settings_draft.video_preview_mode,
+                                    ))
+                                    .width(156.0)
+                                    .show_ui(ui, |ui| {
+                                        for m in ["in_app_lite", "in_app_sharp", "system_player"] {
+                                            ui.selectable_value(
+                                                &mut self.settings_draft.video_preview_mode,
+                                                m.into(),
+                                                video_preview_mode_label(m),
                                             );
                                         }
                                     });
@@ -3493,6 +3574,14 @@ fn theme_label(t: &str) -> &'static str {
         "light" => "Light",
         "system" => "System",
         _ => "Dark",
+    }
+}
+
+fn video_preview_mode_label(m: &str) -> &'static str {
+    match m {
+        "in_app_sharp" => "In-App Sharp (854p)",
+        "system_player" => "System Player (0% CPU)",
+        _ => "In-App Lite (640p)",
     }
 }
 

@@ -1345,6 +1345,23 @@ pub fn show_animated_modal(
     open: &mut bool,
     body: impl FnOnce(&mut Ui),
 ) {
+    show_animated_modal_ex(ctx, id_salt, title, subtitle, size, p, false, open, body);
+}
+
+/// Variant of `show_animated_modal` that accepts `lightweight = true` to omit the expensive
+/// 44px blur shadow shader during high-FPS video playback while keeping a crisp border.
+#[allow(clippy::too_many_arguments)]
+pub fn show_animated_modal_ex(
+    ctx: &egui::Context,
+    id_salt: &str,
+    title: &str,
+    subtitle: Option<&str>,
+    size: Vec2,
+    p: &Palette,
+    lightweight: bool,
+    open: &mut bool,
+    body: impl FnOnce(&mut Ui),
+) {
     let modal_id = Id::new(id_salt);
     let open_t = ctx.animate_bool_with_time(modal_id.with("open"), *open, 0.18);
     if open_t <= 0.01 && !*open {
@@ -1364,8 +1381,13 @@ pub fn show_animated_modal(
         .order(egui::Order::Middle)
         .show(ctx, |ui| {
             let (rect, resp) = ui.allocate_exact_size(screen.size(), Sense::click());
-            let scrim_a = (p.scrim.a() as f32 * eased) as u8;
-            ui.painter().rect_filled(rect, CornerRadius::ZERO, with_alpha(p.scrim, scrim_a));
+            let scrim_a = if lightweight {
+                (235.0 * eased) as u8
+            } else {
+                (p.scrim.a() as f32 * eased) as u8
+            };
+            ui.painter()
+                .rect_filled(rect, CornerRadius::ZERO, with_alpha(p.scrim, scrim_a));
             if resp.clicked() {
                 *open = false;
             }
@@ -1389,12 +1411,14 @@ pub fn show_animated_modal(
             ui.set_min_size(Vec2::new(clamped_w, clamped_h));
             ui.set_max_size(Vec2::new(clamped_w, clamped_h));
 
-            let card_frame = Frame::new()
+            let mut card_frame = Frame::new()
                 .fill(p.surface_elevated)
                 .stroke(Stroke::new(1.0, p.border_hover))
                 .corner_radius(CornerRadius::same(16))
-                .inner_margin(Margin::same(20))
-                .shadow(Shadow {
+                .inner_margin(Margin::same(20));
+
+            if !lightweight {
+                card_frame = card_frame.shadow(Shadow {
                     offset: [0, 18],
                     blur: 44,
                     spread: 0,
@@ -1405,6 +1429,7 @@ pub fn show_animated_modal(
                         ((if p.dark { 175.0 } else { 55.0 }) * eased) as u8,
                     ),
                 });
+            }
 
             card_frame.show(ui, |ui| {
                 ui.horizontal(|ui| {

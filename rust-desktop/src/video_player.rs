@@ -15,6 +15,30 @@ use std::time::{Duration, Instant};
 
 use egui::{Color32, ColorImage};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VideoPreviewQuality {
+    /// 640px max dimension, 24fps cap — lowest CPU/GPU & RAM footprint.
+    Lite,
+    /// 854px max dimension, 30fps cap — sharper preview for high-res videos.
+    Sharp,
+}
+
+impl VideoPreviewQuality {
+    pub fn max_dim(self) -> u32 {
+        match self {
+            Self::Lite => 640,
+            Self::Sharp => 854,
+        }
+    }
+
+    pub fn max_fps(self) -> f64 {
+        match self {
+            Self::Lite => 24.0,
+            Self::Sharp => 30.0,
+        }
+    }
+}
+
 pub struct VideoFrame {
     pub image: ColorImage,
     pub seq: u64,
@@ -31,6 +55,7 @@ pub struct VideoPlayerSnapshot {
     pub muted: bool,
     pub volume: f32,
     pub has_audio: bool,
+    pub hw_accel: bool,
     pub error: Option<String>,
     pub frame_seq: u64,
 }
@@ -47,6 +72,7 @@ impl Default for VideoPlayerSnapshot {
             muted: false,
             volume: 0.85,
             has_audio: false,
+            hw_accel: false,
             error: None,
             frame_seq: 0,
         }
@@ -64,6 +90,7 @@ enum PlayerCmd {
 struct SharedState {
     snap: VideoPlayerSnapshot,
     pending_frame: Option<VideoFrame>,
+    recycle_buf: Option<Vec<Color32>>,
 }
 
 pub struct VideoPlayer {
@@ -80,13 +107,24 @@ impl VideoPlayer {
             shared: Arc::new(Mutex::new(SharedState {
                 snap: VideoPlayerSnapshot::default(),
                 pending_frame: None,
+                recycle_buf: None,
             })),
             worker: None,
             loaded_path: None,
         }
     }
 
+    #[allow(dead_code)]
     pub fn open(&mut self, path: &Path, repaint_cb: impl Fn() + Send + 'static) {
+        self.open_with_quality(path, VideoPreviewQuality::Lite, repaint_cb);
+    }
+
+    pub fn open_with_quality(
+        &mut self,
+        path: &Path,
+        quality: VideoPreviewQuality,
+        repaint_cb: impl Fn() + Send + 'static,
+    ) {
         self.stop();
 
         let shared = Arc::new(Mutex::new(SharedState {
@@ -96,6 +134,7 @@ impl VideoPlayer {
                 ..Default::default()
             },
             pending_frame: None,
+            recycle_buf: None,
         }));
         let (tx, rx) = mpsc::channel();
         let path_owned = path.to_path_buf();
@@ -105,11 +144,17 @@ impl VideoPlayer {
             .name("mediavault-video-decoder".into())
             .spawn(move || {
                 #[cfg(windows)]
-                win_mf::run_decoder_loop(&path_owned, rx, shared_worker, Box::new(repaint_cb));
+                win_mf::run_decoder_loop(
+                    &path_owned,
+                    quality,
+                    rx,
+                    shared_worker,
+                    Box::new(repaint_cb),
+                );
 
                 #[cfg(not(windows))]
                 {
-                    let _ = (&path_owned, rx, repaint_cb);
+                    let _ = (&path_owned, quality, rx, repaint_cb);
                     if let Ok(mut st) = shared_worker.lock() {
                         st.snap.playing = false;
                         st.snap.error = Some(
@@ -138,6 +183,7 @@ impl VideoPlayer {
         if let Ok(mut st) = self.shared.lock() {
             st.snap = VideoPlayerSnapshot::default();
             st.pending_frame = None;
+            st.recycle_buf = None;
         }
     }
 
@@ -181,6 +227,17 @@ impl VideoPlayer {
             None
         }
     }
+
+    /// Returns a previously uploaded pixel buffer back to the decoder thread to eliminate
+    /// per-frame heap allocations during playback.
+    pub fn recycle_pixels(&self, pixels: Vec<Color32>) {
+        if pixels.is_empty() {
+            return;
+        }
+        if let Ok(mut st) = self.shared.lock() {
+            st.recycle_buf = Some(pixels);
+        }
+    }
 }
 
 impl Drop for VideoPlayer {
@@ -197,24 +254,100 @@ impl Drop for VideoPlayer {
 mod win_mf {
     use super::*;
     use rodio::{buffer::SamplesBuffer, OutputStream, OutputStreamHandle, Sink};
-    use windows::core::{GUID, HSTRING, PROPVARIANT};
+    use windows::core::{Interface, GUID, HSTRING, PROPVARIANT};
+    use windows::Win32::Foundation::HMODULE;
+    use windows::Win32::Graphics::Direct3D::{
+        D3D_DRIVER_TYPE_HARDWARE, D3D_FEATURE_LEVEL_10_0, D3D_FEATURE_LEVEL_10_1,
+        D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_11_1,
+    };
+    use windows::Win32::Graphics::Direct3D11::{
+        D3D11CreateDevice, ID3D11Device, ID3D11Multithread, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+        D3D11_CREATE_DEVICE_VIDEO_SUPPORT, D3D11_SDK_VERSION,
+    };
     use windows::Win32::Media::MediaFoundation::{
-        IMFAttributes, IMFMediaBuffer, IMFMediaType, IMFSourceReader, MFCreateAttributes,
-        MFCreateMediaType, MFCreateSourceReaderFromURL, MFShutdown, MFStartup, MFAudioFormat_PCM,
-        MFMediaType_Audio, MFMediaType_Video, MFVideoFormat_RGB32, MF_MT_AUDIO_BITS_PER_SAMPLE,
+        IMFAttributes, IMFDXGIDeviceManager, IMFMediaBuffer, IMFMediaType, IMFSourceReader,
+        MFCreateAttributes, MFCreateDXGIDeviceManager, MFCreateMediaType,
+        MFCreateSourceReaderFromURL, MFShutdown, MFStartup, MFAudioFormat_PCM, MFMediaType_Audio,
+        MFMediaType_Video, MFVideoFormat_RGB32, MF_MT_AUDIO_BITS_PER_SAMPLE,
         MF_MT_AUDIO_NUM_CHANNELS, MF_MT_AUDIO_SAMPLES_PER_SECOND, MF_MT_DEFAULT_STRIDE,
         MF_MT_FRAME_SIZE, MF_MT_MAJOR_TYPE, MF_MT_SUBTYPE, MF_MT_VIDEO_ROTATION, MF_PD_DURATION,
-        MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED, MF_SOURCE_READERF_ENDOFSTREAM,
-        MF_SOURCE_READER_ALL_STREAMS, MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING,
+        MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED,
+        MF_SOURCE_READERF_ENDOFSTREAM, MF_SOURCE_READER_ALL_STREAMS,
+        MF_SOURCE_READER_D3D_MANAGER, MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING,
         MF_SOURCE_READER_FIRST_AUDIO_STREAM, MF_SOURCE_READER_FIRST_VIDEO_STREAM,
         MF_SOURCE_READER_MEDIASOURCE, MF_VERSION, MFSTARTUP_NOSOCKET,
     };
     use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITHREADED};
 
-    /// 854px max dimension keeps GPU upload tiny (~1.5 MB) while looking sharp with bilinear filtering.
-    const MAX_PREVIEW_DIM: u32 = 854;
-    /// Cap preview presentation at 30 fps so 60fps videos use half the CPU & GPU.
-    const MIN_FRAME_INTERVAL_SECS: f64 = 1.0 / 30.0;
+    /// Keeps the headless D3D11 device + DXGI manager alive for the entire lifetime of
+    /// `IMFSourceReader` so GPU hardware decoding (VPU/NVDEC/QuickSync/VCN) stays active.
+    struct HwAccelContext {
+        _dxgi_mgr: IMFDXGIDeviceManager,
+        _device: ID3D11Device,
+    }
+
+    unsafe fn try_open_hw_video_reader(
+        url: &HSTRING,
+        video_out: &IMFMediaType,
+    ) -> Option<(IMFSourceReader, HwAccelContext)> {
+        let feature_levels = [
+            D3D_FEATURE_LEVEL_11_1,
+            D3D_FEATURE_LEVEL_11_0,
+            D3D_FEATURE_LEVEL_10_1,
+            D3D_FEATURE_LEVEL_10_0,
+        ];
+        let mut device: Option<ID3D11Device> = None;
+        let flags = D3D11_CREATE_DEVICE_VIDEO_SUPPORT | D3D11_CREATE_DEVICE_BGRA_SUPPORT;
+        D3D11CreateDevice(
+            None,
+            D3D_DRIVER_TYPE_HARDWARE,
+            HMODULE::default(),
+            flags,
+            Some(&feature_levels),
+            D3D11_SDK_VERSION,
+            Some(&mut device),
+            None,
+            None,
+        )
+        .ok()?;
+        let device = device?;
+
+        if let Ok(mt) = device.cast::<ID3D11Multithread>() {
+            let _ = mt.SetMultithreadProtected(true);
+        }
+
+        let mut reset_token: u32 = 0;
+        let mut dxgi_mgr: Option<IMFDXGIDeviceManager> = None;
+        MFCreateDXGIDeviceManager(&mut reset_token, &mut dxgi_mgr).ok()?;
+        let dxgi_mgr = dxgi_mgr?;
+        dxgi_mgr.ResetDevice(&device, reset_token).ok()?;
+
+        let mut attrs: Option<IMFAttributes> = None;
+        MFCreateAttributes(&mut attrs, 4).ok()?;
+        let attrs = attrs?;
+        let _ = attrs.SetUINT32(&MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, 1);
+        let _ = attrs.SetUINT32(&MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, 1);
+        attrs
+            .SetUnknown(&MF_SOURCE_READER_D3D_MANAGER, &dxgi_mgr)
+            .ok()?;
+
+        let reader = MFCreateSourceReaderFromURL(url, &attrs).ok()?;
+        reader
+            .SetCurrentMediaType(
+                MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32,
+                None,
+                video_out,
+            )
+            .ok()?;
+
+        Some((
+            reader,
+            HwAccelContext {
+                _dxgi_mgr: dxgi_mgr,
+                _device: device,
+            },
+        ))
+    }
 
     struct ComMfGuard;
     impl Drop for ComMfGuard {
@@ -257,11 +390,11 @@ mod win_mf {
     }
 
     impl FastScaler {
-        fn new(fmt: VideoFormatInfo) -> Self {
+        fn new(fmt: VideoFormatInfo, max_dim: u32) -> Self {
             let (disp_w, disp_h) = fmt.display_dims();
             let max_side = disp_w.max(disp_h);
-            let (out_w, out_h) = if max_side > MAX_PREVIEW_DIM {
-                let scale = MAX_PREVIEW_DIM as f64 / max_side as f64;
+            let (out_w, out_h) = if max_side > max_dim {
+                let scale = max_dim as f64 / max_side as f64;
                 (
                     ((disp_w as f64 * scale).round() as usize).max(2),
                     ((disp_h as f64 * scale).round() as usize).max(2),
@@ -301,14 +434,21 @@ mod win_mf {
             }
         }
 
-        fn convert(&self, src: &[u8]) -> Option<ColorImage> {
+        fn convert_into(&self, src: &[u8], reuse_buf: Option<Vec<Color32>>) -> Option<ColorImage> {
             let rw = self.fmt.raw_w as usize;
             let rh = self.fmt.raw_h as usize;
             if src.len() < self.row_stride * rh {
                 return None;
             }
 
-            let mut pixels = vec![Color32::BLACK; self.out_w * self.out_h];
+            let needed = self.out_w * self.out_h;
+            let mut pixels = match reuse_buf {
+                Some(mut v) => {
+                    v.resize(needed, Color32::BLACK);
+                    v
+                }
+                None => vec![Color32::BLACK; needed],
+            };
 
             if self.direct_1to1 {
                 for y in 0..self.out_h {
@@ -751,6 +891,7 @@ mod win_mf {
 
     pub fn run_decoder_loop(
         path: &Path,
+        quality: VideoPreviewQuality,
         cmd_rx: mpsc::Receiver<PlayerCmd>,
         shared: Arc<Mutex<SharedState>>,
         repaint: Box<dyn Fn() + Send>,
@@ -768,35 +909,8 @@ mod win_mf {
             }
             let _guard = ComMfGuard;
 
-            let mut attrs: Option<IMFAttributes> = None;
-            if MFCreateAttributes(&mut attrs, 2).is_err() {
-                set_error(&shared, "Failed to configure video reader attributes.", &*repaint);
-                return;
-            }
-            let Some(attrs) = attrs else {
-                set_error(&shared, "Video reader attributes unavailable.", &*repaint);
-                return;
-            };
-            let _ = attrs.SetUINT32(&MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, 1);
-
-            let url = HSTRING::from(path.as_os_str());
-            let reader: IMFSourceReader = match MFCreateSourceReaderFromURL(&url, &attrs) {
-                Ok(r) => r,
-                Err(_) => {
-                    set_error(
-                        &shared,
-                        "Could not open video stream with Media Foundation.",
-                        &*repaint,
-                    );
-                    return;
-                }
-            };
-
-            let native_rot = reader
-                .GetNativeMediaType(MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32, 0)
-                .ok()
-                .and_then(|mt| mt.GetUINT32(&MF_MT_VIDEO_ROTATION).ok())
-                .unwrap_or(0);
+            let max_dim = quality.max_dim();
+            let min_frame_interval_secs = 1.0 / quality.max_fps();
 
             let Ok(video_out) = MFCreateMediaType() else {
                 set_error(&shared, "Failed to allocate video media type.", &*repaint);
@@ -804,21 +918,58 @@ mod win_mf {
             };
             let _ = video_out.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video);
             let _ = video_out.SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_RGB32);
-            if reader
-                .SetCurrentMediaType(
-                    MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32,
-                    None,
-                    &video_out,
-                )
-                .is_err()
-            {
-                set_error(
-                    &shared,
-                    "Video codec is not supported by Windows Media Foundation.",
-                    &*repaint,
-                );
-                return;
-            }
+
+            let url = HSTRING::from(path.as_os_str());
+            let (_hw_ctx, reader, hw_accel): (Option<HwAccelContext>, IMFSourceReader, bool) =
+                if let Some((hw_reader, hw_ctx)) = try_open_hw_video_reader(&url, &video_out) {
+                    (Some(hw_ctx), hw_reader, true)
+                } else {
+                    let mut attrs: Option<IMFAttributes> = None;
+                    if MFCreateAttributes(&mut attrs, 3).is_err() {
+                        set_error(&shared, "Failed to configure video reader attributes.", &*repaint);
+                        return;
+                    }
+                    let Some(attrs) = attrs else {
+                        set_error(&shared, "Video reader attributes unavailable.", &*repaint);
+                        return;
+                    };
+                    let _ = attrs.SetUINT32(&MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, 1);
+                    let _ = attrs.SetUINT32(&MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, 1);
+
+                    let sw_reader: IMFSourceReader = match MFCreateSourceReaderFromURL(&url, &attrs) {
+                        Ok(r) => r,
+                        Err(_) => {
+                            set_error(
+                                &shared,
+                                "Could not open video stream with Media Foundation.",
+                                &*repaint,
+                            );
+                            return;
+                        }
+                    };
+                    if sw_reader
+                        .SetCurrentMediaType(
+                            MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32,
+                            None,
+                            &video_out,
+                        )
+                        .is_err()
+                    {
+                        set_error(
+                            &shared,
+                            "Video codec is not supported by Windows Media Foundation.",
+                            &*repaint,
+                        );
+                        return;
+                    }
+                    (None, sw_reader, false)
+                };
+
+            let native_rot = reader
+                .GetNativeMediaType(MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32, 0)
+                .ok()
+                .and_then(|mt| mt.GetUINT32(&MF_MT_VIDEO_ROTATION).ok())
+                .unwrap_or(0);
 
             let video_fmt = match query_video_format(&reader, native_rot) {
                 Ok(f) => f,
@@ -827,7 +978,7 @@ mod win_mf {
                     return;
                 }
             };
-            let mut scaler = FastScaler::new(video_fmt);
+            let mut scaler = FastScaler::new(video_fmt, max_dim);
 
             let _ = reader.SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS.0 as u32, false);
             let _ = reader.SetStreamSelection(MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32, true);
@@ -852,6 +1003,7 @@ mod win_mf {
                 st.snap.height = disp_h;
                 st.snap.duration_secs = duration_secs;
                 st.snap.has_audio = has_audio;
+                st.snap.hw_accel = hw_accel;
                 st.snap.playing = true;
                 st.snap.volume = 0.85;
                 st.snap.muted = false;
@@ -1076,7 +1228,7 @@ mod win_mf {
 
                 if (flags & MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED.0 as u32) != 0 {
                     if let Ok(new_fmt) = query_video_format(&reader, native_rot) {
-                        scaler = FastScaler::new(new_fmt);
+                        scaler = FastScaler::new(new_fmt, max_dim);
                         let (dw, dh) = new_fmt.display_dims();
                         if let Ok(mut st) = shared.lock() {
                             st.snap.width = dw;
@@ -1101,10 +1253,10 @@ mod win_mf {
                     }
                 }
 
-                // 30fps cap: skip intermediate frames on 60fps videos BEFORE converting pixels
+                // Frame-rate cap (24fps Lite / 30fps Sharp): skip intermediate frames BEFORE converting pixels
                 if !seek_preview_one_frame
                     && last_presented_pts >= 0.0
-                    && pts_secs - last_presented_pts < MIN_FRAME_INTERVAL_SECS
+                    && pts_secs - last_presented_pts < min_frame_interval_secs
                 {
                     continue;
                 }
@@ -1161,13 +1313,19 @@ mod win_mf {
                     continue;
                 };
 
+                let reuse_buf = shared.lock().ok().and_then(|mut st| st.recycle_buf.take());
                 let mut ptr: *mut u8 = std::ptr::null_mut();
                 let mut cur_len: u32 = 0;
                 if buf.Lock(&mut ptr, None, Some(&mut cur_len)).is_ok() {
                     let converted = if !ptr.is_null() && cur_len > 0 {
                         let slice = std::slice::from_raw_parts(ptr, cur_len as usize);
-                        scaler.convert(slice)
+                        scaler.convert_into(slice, reuse_buf)
                     } else {
+                        if let Some(buf_back) = reuse_buf {
+                            if let Ok(mut st) = shared.lock() {
+                                st.recycle_buf = Some(buf_back);
+                            }
+                        }
                         None
                     };
                     let _ = buf.Unlock();
@@ -1182,12 +1340,18 @@ mod win_mf {
                         if let Ok(mut st) = shared.lock() {
                             st.snap.position_secs = pts_secs;
                             st.snap.frame_seq = frame_seq;
-                            st.pending_frame = Some(VideoFrame {
+                            if let Some(dropped) = st.pending_frame.replace(VideoFrame {
                                 image,
                                 seq: frame_seq,
-                            });
+                            }) {
+                                st.recycle_buf = Some(dropped.image.pixels);
+                            }
                         }
                         repaint();
+                    }
+                } else if let Some(buf_back) = reuse_buf {
+                    if let Ok(mut st) = shared.lock() {
+                        st.recycle_buf = Some(buf_back);
                     }
                 }
             }
@@ -1201,40 +1365,77 @@ mod win_mf {
         use super::*;
 
         #[test]
-        fn fast_scaler_converts_landscape_bottom_up_and_rotated_portrait() {
+        fn fast_scaler_converts_landscape_bottom_up_rotated_and_recycles_buffer() {
             let src = vec![
                 10, 20, 30, 0,  40, 50, 60, 0,
                 70, 80, 90, 0,  100, 110, 120, 0,
             ];
-            let s0 = FastScaler::new(VideoFormatInfo {
-                raw_w: 2,
-                raw_h: 2,
-                stride: 8,
-                rotation_deg: 0,
-            });
-            let img = s0.convert(&src).unwrap();
+            let s0 = FastScaler::new(
+                VideoFormatInfo {
+                    raw_w: 2,
+                    raw_h: 2,
+                    stride: 8,
+                    rotation_deg: 0,
+                },
+                VideoPreviewQuality::Lite.max_dim(),
+            );
+            let img = s0.convert_into(&src, None).unwrap();
             assert_eq!(img.size, [2, 2]);
             assert_eq!(img.pixels[0], Color32::from_rgb(30, 20, 10));
             assert_eq!(img.pixels[3], Color32::from_rgb(120, 110, 100));
 
-            let s_bu = FastScaler::new(VideoFormatInfo {
-                raw_w: 2,
-                raw_h: 2,
-                stride: -8,
-                rotation_deg: 0,
-            });
-            let img_bu = s_bu.convert(&src).unwrap();
+            // Reuse exact backing allocation
+            let orig_ptr = img.pixels.as_ptr();
+            let img2 = s0.convert_into(&src, Some(img.pixels)).unwrap();
+            assert_eq!(img2.pixels.as_ptr(), orig_ptr);
+
+            let s_bu = FastScaler::new(
+                VideoFormatInfo {
+                    raw_w: 2,
+                    raw_h: 2,
+                    stride: -8,
+                    rotation_deg: 0,
+                },
+                VideoPreviewQuality::Sharp.max_dim(),
+            );
+            let img_bu = s_bu.convert_into(&src, None).unwrap();
             assert_eq!(img_bu.pixels[0], Color32::from_rgb(90, 80, 70));
 
             let src_rect = vec![0u8; 4 * 2 * 4];
-            let s_rot = FastScaler::new(VideoFormatInfo {
-                raw_w: 4,
-                raw_h: 2,
-                stride: 16,
-                rotation_deg: 90,
-            });
-            let img_rot = s_rot.convert(&src_rect).unwrap();
+            let s_rot = FastScaler::new(
+                VideoFormatInfo {
+                    raw_w: 4,
+                    raw_h: 2,
+                    stride: 16,
+                    rotation_deg: 90,
+                },
+                VideoPreviewQuality::Lite.max_dim(),
+            );
+            let img_rot = s_rot.convert_into(&src_rect, None).unwrap();
             assert_eq!(img_rot.size, [2, 4]);
+
+            // Downscale check for 1080p under Lite (640) vs Sharp (854)
+            let s_lite = FastScaler::new(
+                VideoFormatInfo {
+                    raw_w: 1920,
+                    raw_h: 1080,
+                    stride: 1920 * 4,
+                    rotation_deg: 0,
+                },
+                VideoPreviewQuality::Lite.max_dim(),
+            );
+            assert_eq!((s_lite.out_w, s_lite.out_h), (640, 360));
+
+            let s_sharp = FastScaler::new(
+                VideoFormatInfo {
+                    raw_w: 1920,
+                    raw_h: 1080,
+                    stride: 1920 * 4,
+                    rotation_deg: 0,
+                },
+                VideoPreviewQuality::Sharp.max_dim(),
+            );
+            assert_eq!((s_sharp.out_w, s_sharp.out_h), (854, 480));
         }
     }
 }

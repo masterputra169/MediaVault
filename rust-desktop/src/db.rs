@@ -13,6 +13,7 @@ pub struct Preferences {
     pub default_audio_format: String,
     pub theme: String,
     pub download_dir: String,
+    pub video_preview_mode: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -175,6 +176,11 @@ impl Database {
             "m4a" | "wav" => raw_audio,
             _ => "m4a".to_string(),
         };
+        let raw_preview = get("video_preview_mode", "in_app_lite");
+        let video_preview_mode = match raw_preview.as_str() {
+            "in_app_lite" | "in_app_sharp" | "system_player" => raw_preview,
+            _ => "in_app_lite".to_string(),
+        };
         Ok(Preferences {
             default_video_quality: get("default_video_quality", "best"),
             default_audio_format,
@@ -183,6 +189,7 @@ impl Database {
                 "download_dir",
                 &self.default_download_dir.display().to_string(),
             ),
+            video_preview_mode,
         })
     }
 
@@ -192,6 +199,10 @@ impl Database {
             "best" | "1080" | "720" | "480" | "360"
         ) || !matches!(prefs.default_audio_format.as_str(), "m4a" | "wav")
             || !matches!(prefs.theme.as_str(), "dark" | "light" | "system")
+            || !matches!(
+                prefs.video_preview_mode.as_str(),
+                "in_app_lite" | "in_app_sharp" | "system_player"
+            )
         {
             return Err(AppError::new("INVALID_REQUEST"));
         }
@@ -205,6 +216,7 @@ impl Database {
             ("default_audio_format", prefs.default_audio_format.as_str()),
             ("theme", prefs.theme.as_str()),
             ("download_dir", normalized_str.as_str()),
+            ("video_preview_mode", prefs.video_preview_mode.as_str()),
         ] {
             conn.execute(
                 "INSERT INTO preferences(key, value) VALUES(?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
