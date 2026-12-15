@@ -5,8 +5,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/masterputra169/MediaVault/releases/download/v0.7.0/MediaVault_0.7.0_x64-setup.exe">
-    <img src="https://img.shields.io/badge/Download_for_Windows_x64-v0.7.0-6366f1?style=for-the-badge&logo=windows&logoColor=white" alt="Download MediaVault v0.7.0 for Windows x64" height="38" />
+  <a href="https://github.com/masterputra169/MediaVault/releases/download/v0.8.0/MediaVault_0.8.0_x64-setup.exe">
+    <img src="https://img.shields.io/badge/Download_for_Windows_x64-v0.8.0-6366f1?style=for-the-badge&logo=windows&logoColor=white" alt="Download MediaVault v0.8.0 for Windows x64" height="38" />
   </a>
 </p>
 
@@ -40,7 +40,7 @@
 
 ## Overview
 
-**MediaVault Desktop (`v0.7.0`)** is a self-contained, single-binary desktop application written **100% in Rust** — native GPU GUI (`eframe`/`egui`), 7-platform media extractors, built-in ISO-BMFF MP4/fMP4 muxer & probe, dual-thread hardware-accelerated in-app video player, seekable audio player, image decoder, streaming ZIP album archiver, and embedded SQLite history database.
+**MediaVault Desktop (`v0.8.0`)** is a self-contained, single-binary desktop application written **100% in Rust** — native GPU GUI (`eframe`/`egui`), 7-platform media extractors, built-in ISO-BMFF MP4/fMP4 muxer & probe, D3D11/DXGI hardware-accelerated dual-thread in-app video player, seekable audio player, image decoder, streaming ZIP album archiver, and embedded SQLite history database.
 
 Unlike wrappers that bundle Chromium/Electron/WebView2 alongside `yt-dlp`, `FFmpeg`, `ffprobe`, `gallery-dl`, and Python/Node runtimes, MediaVault runs **everything natively in compiled Rust** with zero external tools to install or keep in sync.
 
@@ -48,22 +48,22 @@ Unlike wrappers that bundle Chromium/Electron/WebView2 alongside `yt-dlp`, `FFmp
 
 ## Download (Windows x64)
 
-| Package | Direct Download (`v0.7.0`) | Size | Description |
+| Package | Direct Download (`v0.8.0`) | Size | Description |
 |---|---|---|---|
-| **Windows Installer (Recommended)** | [MediaVault_0.7.0_x64-setup.exe](https://github.com/masterputra169/MediaVault/releases/download/v0.7.0/MediaVault_0.7.0_x64-setup.exe) | ~6.29 MiB | Per-user NSIS installer with selectable install directory, Start Menu &amp; Desktop shortcuts, and clean uninstaller (no admin required). |
-| **Portable Executable** | [MediaVault.exe](https://github.com/masterputra169/MediaVault/releases/download/v0.7.0/MediaVault.exe) | ~20.70 MiB | Single standalone `.exe` (with BoringSSL statically linked) — run directly from any folder with zero installation. |
-| **SHA-256 Checksums** | [SHA256SUMS.txt](https://github.com/masterputra169/MediaVault/releases/download/v0.7.0/SHA256SUMS.txt) | 180 B | Official SHA-256 hashes for verifying every release artifact. |
+| **Windows Installer (Recommended)** | [MediaVault_0.8.0_x64-setup.exe](https://github.com/masterputra169/MediaVault/releases/download/v0.8.0/MediaVault_0.8.0_x64-setup.exe) | ~6.28 MiB | Per-user NSIS installer with selectable install directory, Start Menu &amp; Desktop shortcuts, and clean uninstaller (no admin required). |
+| **Portable Executable** | [MediaVault.exe](https://github.com/masterputra169/MediaVault/releases/download/v0.8.0/MediaVault.exe) | ~21.26 MiB | Single standalone `.exe` (with BoringSSL statically linked) — run directly from any folder with zero installation. |
+| **SHA-256 Checksums** | [SHA256SUMS.txt](https://github.com/masterputra169/MediaVault/releases/download/v0.8.0/SHA256SUMS.txt) | 180 B | Official SHA-256 hashes for verifying every release artifact. |
 
 Browse all releases &amp; release notes: **https://github.com/masterputra169/MediaVault/releases**
 
 ### Verify Download Integrity (PowerShell)
 ```powershell
-Get-FileHash .\MediaVault_0.7.0_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\MediaVault_0.8.0_x64-setup.exe -Algorithm SHA256
 # Compare the hash output against SHA256SUMS.txt from the GitHub Release page
 ```
 
 ### Quick Start
-1. **Install or Run**: Launch `MediaVault_0.7.0_x64-setup.exe` (or run portable `MediaVault.exe` directly).
+1. **Install or Run**: Launch `MediaVault_0.8.0_x64-setup.exe` (or run portable `MediaVault.exe` directly).
 2. **Paste Any Supported Public Link**: Click **Paste** + **Analyze URL**, press **`Ctrl+V`** anywhere in the window, or drag-and-drop a `.url` shortcut onto MediaVault.
 3. **Download &amp; Preview**: Pick your format (`MP4`, `M4A`, `WAV`, `JPG`, `PNG`, `WEBP`, or multi-slide `ZIP`), save locally, and click **Preview** to watch videos, listen to audio, or browse photo albums directly inside the app.
 
@@ -71,10 +71,10 @@ Get-FileHash .\MediaVault_0.7.0_x64-setup.exe -Algorithm SHA256
 
 ## Why MediaVault?
 
-| Aspect | Traditional GUI Wrappers | **MediaVault (`v0.7.0`)** |
+| Aspect | Traditional GUI Wrappers | **MediaVault (`v0.8.0`)** |
 |---|---|---|
 | **Runtime Dependencies** | `yt-dlp` + `FFmpeg` + `ffprobe` + `Python` / `Node.js` + `WebView2` / `Electron` | **0 external dependencies** (100% compiled Rust) |
-| **Installer Footprint** | Typically 100–250+ MB | **~6.29 MiB** NSIS installer |
+| **Installer Footprint** | Typically 100–250+ MB | **~6.28 MiB** NSIS installer |
 | **UI Rendering &amp; Idle GPU** | Browser DOM / Chromium process (~150–400 MB RAM) | Native GPU `eframe`/`egui` (**~0% idle GPU**, low RAM, instant startup) |
 | **MP4 Muxing &amp; Probing** | Spawns external `ffmpeg` / `ffprobe` subprocesses | Built-in pure-Rust **ISO-BMFF muxer &amp; `<1 ms` probe** (`mp4_engine.rs`) |
 | **In-App Media Preview** | Usually opens external system player only | **Built-in video, audio, photo &amp; ZIP album viewer** with seek &amp; volume |
@@ -193,7 +193,7 @@ $env:LIBCLANG_PATH = "C:\Program Files\LLVM\bin"
 
 # Build Windows NSIS installer (optional)
 makensis installer.nsi
-# Output: rust-desktop\target\release\MediaVault_0.7.0_x64-setup.exe
+# Output: rust-desktop\target\release\MediaVault_0.8.0_x64-setup.exe
 ```
 
 > Plain `cargo test --locked` and `cargo build --release --locked` also work directly when the MSVC environment is loaded and `PATH` includes `cmake`, `nasm`, and `LIBCLANG_PATH`.
@@ -202,6 +202,7 @@ makensis installer.nsi
 
 ## Release Highlights
 
+- **`v0.8.0`** — Ultra-lightweight Video Preview: D3D11 + DXGI hardware video decoding (`HW D3D11` badge) with graceful software fallback, zero-allocation pixel buffer recycling, background &amp; 44px blur-shadow redraw elimination during playback, and configurable `Video preview` modes in Settings (`In-App Lite 640p/24fps`, `In-App Sharp 854p/30fps`, and `System Player` zero-copy <2% CPU).
 - **`v0.7.0`** — Dedicated modular TikTok extraction engine (`rust-desktop/src/tiktok/`), BoringSSL static linking via `wreq`, updated installer and live photo tests.
 - **`v0.6.0`** — Ultra-lightweight decoupled dual-thread VideoPlayer (dedicated audio thread eliminates stuttering; 854px integer LUT scaler, 30fps cap, zero-clone GPU handoff, 0% idle GPU) + Facebook DASH `avc1` H.264 codec preference.
 - **`v0.5.0`** — Smooth GPU window open/minimize/maximize transitions + Windows 11 DWM rounded corners, Facebook 1080p DASH muxing, seekable Audio Player with volume/timecode, hover timestamp tooltip &amp; expanded cinema stage (`F`), Bulk Clear History, global `Ctrl+V` &amp; `.url` drag-drop, manual GitHub update checker.
