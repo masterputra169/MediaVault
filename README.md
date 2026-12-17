@@ -36,6 +36,10 @@
   <a href="#faq">FAQ</a>
 </p>
 
+<p align="center">
+  <img src="docs/screenshots/mediavault-main.png" alt="MediaVault Desktop — 100% Pure-Rust Native GUI" width="920" />
+</p>
+
 ---
 
 ## Overview
