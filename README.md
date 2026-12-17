@@ -13,6 +13,7 @@
 <p align="center">
   <a href="https://github.com/masterputra169/MediaVault/actions/workflows/ci.yml"><img src="https://github.com/masterputra169/MediaVault/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="https://github.com/masterputra169/MediaVault/releases/latest"><img src="https://img.shields.io/github/v/release/masterputra169/MediaVault?label=Release&color=6366f1" alt="Latest Release" /></a>
+  <a href="https://github.com/masterputra169/MediaVault/releases"><img src="https://img.shields.io/github/downloads/masterputra169/MediaVault/total?label=Downloads&color=10b981" alt="Total Release Downloads" /></a>
   <img src="https://img.shields.io/badge/100%25-Pure_Rust-f97316?logo=rust&logoColor=white" alt="100% Pure Rust" />
   <img src="https://img.shields.io/badge/External_Deps-0-10b981" alt="Zero External Dependencies" />
   <img src="https://img.shields.io/badge/Platform-Windows_10%2F11_x64-0ea5e9" alt="Windows 10/11 x64" />
